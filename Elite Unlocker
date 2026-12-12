@@ -16,8 +16,8 @@ http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:4
 http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?[^#]*)?$ header-del 'if-none-match'
 
 [Url Rewrite]
-^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/((?:my_|cmt_|pb_khung[14]_)[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
-^https:\/\/api\.locketcamera\.com\/media\/pb_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ 'https://photobooth-compose-drab.vercel.app/api/compose?k=$1' 302
+^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/(my_[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
+^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://photobooth-compose-drab.vercel.app/api/compose?k=$2&t=$1 302
 ^https:\/\/api\.locketcamera\.com\/media\/ai_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://locket-ai-filter.vercel.app/api/locket?k=$1 302
 ^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
 ^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
