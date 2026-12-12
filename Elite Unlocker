@@ -36,11 +36,10 @@ locket_rc = type=http-response, pattern=^https:\/\/firebaseremoteconfig\.googlea
 locket_rc_us = type=http-request, pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/namespaces\/firebase:fetch, requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_rc_us.js, timeout=10
 pb_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
 pb_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
-cap_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/itsduyah/ModuleIOS/refs/heads/main/LocketGoldVer4/js/Locket_Caption.js
-cap_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/itsduyah/ModuleIOS/refs/heads/main/LocketGoldVer4/js/Locket_Caption.js
-cf_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/itsduyah/ModuleIOS/refs/heads/main/LocketGoldVer4/js/Locket_CreateFilter.js
-cf_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/itsduyah/ModuleIOS/refs/heads/main/LocketGoldVer4/js/Locket_CreateFilter.js
-
+cap_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
+cap_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
+cf_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
+cf_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
 
 #Sub-Store
 Sub-Store Core = type=http-request,pattern=^https?:\/\/sub\.store\/((download)|api\/(preview|sync|(utils\/node-info))),script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-1.min.js,requires-body=true,timeout=120
