@@ -1,12 +1,25 @@
 /***********************************************
-> KuassXC • Locket Photobooth & AI Engine Client (Shadowrocket)
-> Request/response phases share only the matching request's result and retry identity.
+> KuassXC • Locket Photobooth Client (Shadowrocket)
+> Chạy trực tiếp với api.locketcamera.com + Url Rewrite của KuassXC.
+> Multi-shot: my_* + pb_khung3/4_* + cmt_/trend_.
 ***********************************************/
-var KUASS_BASE_URL = "https://chunn-suite.leo-vance-lab10.workers.dev";
-var KUASS_AI_ENABLED = ("true" === "true");
+var KUASS_BASE_URL = "https://api.locketcamera.com";
 var KUASS_STORE_PREFIX = "kuass_pb_v5_";
+var KUASS_RESET_MS = 120000;
 
-// Synchronous SHA-256: Shadowrocket does not guarantee WebCrypto availability.
+// Khung nhiều ô: số ảnh cần chụp cho mỗi khung.
+var KUASS_MULTI = {
+  my_4o_01: 4, my_campha_02: 4, my_hk_02: 4,
+  pb_khung3_christmas1: 3, pb_khung3_christmas2: 3, pb_khung3_christmas3: 3,
+  pb_khung3_da_bao: 3, pb_khung3_daily_us: 3, pb_khung3_google: 3,
+  pb_khung3_hoi_ban_than: 4, pb_khung3_pixel1: 3,
+  pb_khung4_cham_bi: 4, pb_khung4_cham_bi_den: 4, pb_khung4_denim_ripped_2x2: 4,
+  pb_khung4_film: 4, pb_khung4_foto_lush: 4, pb_khung4_happy_birthday: 4,
+  pb_khung4_happy_snap: 4, pb_khung4_koala_may_xanh: 4, pb_khung4_kuromi_no_tim: 4,
+  pb_khung4_likeble: 4, pb_khung4_shin1: 4, pb_khung4_shin2: 4, pb_khung4_shin3: 4,
+  pb_khung4_sky_diary: 4, pb_khung4_smile: 4, pb_khung4_so_cool: 4
+};
+
 function kuassSha256(value) {
   var bytes = unescape(encodeURIComponent(value));
   var words = [], bitLength = bytes.length * 8;
@@ -29,146 +42,127 @@ function kuassSha256(value) {
   }
   return h.map(function(n){return ('00000000'+(n>>>0).toString(16)).slice(-8);}).join('');
 }
+function kuassB64Url(raw) {
+  var C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  var bytes = unescape(encodeURIComponent(raw)), out = "", i = 0;
+  for (; i < bytes.length; i += 3) {
+    var n = (bytes.charCodeAt(i) << 16) | ((bytes.charCodeAt(i + 1) || 0) << 8) | (bytes.charCodeAt(i + 2) || 0);
+    out += C[(n >> 18) & 63] + C[(n >> 12) & 63] + (i + 1 < bytes.length ? C[(n >> 6) & 63] : "") + (i + 2 < bytes.length ? C[n & 63] : "");
+  }
+  return out;
+}
+function kuassHex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random() * 16).toString(16); return s; }
 
 (function () {
-  var finished = false, watchdog = null;
-  function finish(value) { if (finished) return; finished = true; if (watchdog) clearTimeout(watchdog); $done(value); }
-  var baseUrl = KUASS_BASE_URL.replace(/\/+$/, "");
-  if (!baseUrl || baseUrl.indexOf("__KUASS_") === 0 || typeof $request === "undefined" || !$request) return finish({});
+  var now = Date.now();
   function read(key) { try { return $persistentStore.read(key) || ""; } catch(e) { return ""; } }
-  function write(key, value) { try { return $persistentStore.write(String(value), key); } catch(e) { return false; } }
+  function write(key, val) { try { return $persistentStore.write(String(val), key); } catch(e) { return false; } }
   function json(key) { try { return JSON.parse(read(key)); } catch(e) { return null; } }
-  var now = Date.now(), ttl = 90000, captureTtl = 600000;
-  var indexKey = KUASS_STORE_PREFIX + 'index';
+
+  var indexKey = KUASS_STORE_PREFIX + "index";
   function remember(key, lifetime) {
     var entries = json(indexKey); if (!Array.isArray(entries)) entries = [];
-    entries = entries.filter(function(entry) {
-      if (!entry || typeof entry.key !== 'string' || entry.key.indexOf(KUASS_STORE_PREFIX) !== 0) return false;
-      if (entry.key === key) return false;
-      if (entry.until <= now) { write(entry.key, ''); return false; }
+    entries = entries.filter(function(e) {
+      if (!e || typeof e.key !== "string" || e.key.indexOf(KUASS_STORE_PREFIX) !== 0) return false;
+      if (e.key === key) return false;
+      if (e.until <= now) { write(e.key, ""); return false; }
       return true;
     });
-    entries.push({key:key, until:now+lifetime});
-    while(entries.length > 96) write(entries.shift().key, '');
+    entries.push({ key: key, until: now + lifetime });
+    while (entries.length > 96) write(entries.shift().key, "");
     write(indexKey, JSON.stringify(entries));
   }
-  write('kuass_pb_last_v3', '');
-  var rawBody = (typeof $request.body === 'string') ? $request.body : '';
-  var responsePhase = typeof $response !== 'undefined' && $response;
-  var latestRefKey = KUASS_STORE_PREFIX + 'latest';
-  function output(body) { return {status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:body}; }
-  if (responsePhase && !rawBody) {
-    var latestKey = read(latestRefKey);
-    var latestPending = latestKey ? json(latestKey) : null;
-    if (latestPending && latestPending.body && !latestPending.consumed && now - latestPending.ts < ttl && now >= latestPending.ts) {
-      latestPending.consumed = true;
-      write(latestKey, JSON.stringify(latestPending));
-      write(latestRefKey, '');
-      return finish(output(latestPending.body));
+
+  function requiredPhotos(id) {
+    if (KUASS_MULTI[id]) return KUASS_MULTI[id];
+    var m = /^pb_khung([34])_/i.exec(id);
+    if (m) return Number(m[1]);
+    return 1;
+  }
+
+  var isResponse = typeof $response !== "undefined" && $response;
+  var rawBody = (typeof $request.body === "string") ? $request.body : "";
+  var parsed; try { parsed = JSON.parse(rawBody || "{}"); } catch(e) { parsed = {}; }
+  var d = (parsed && parsed.data && typeof parsed.data === "object") ? parsed.data : parsed;
+  var filterId = String(d && (d.filter_id || d.filterId || d.uid || d.id || "") || "").trim();
+  var imageUrl = String(d && d.image_url || "").trim();
+
+  // Chỉ can thiệp free frame + my_*; AI frame để server xử lý.
+  var isFreeFrame = /^(?:my_|pb_|cmt_|trend_|frame_|khung_)[A-Za-z0-9_]+$/i.test(filterId);
+  if (!isFreeFrame) { return $done({}); }
+
+  var auth = "";
+  var headers = $request.headers || {};
+  Object.keys(headers).some(function(k) { if (k.toLowerCase() === "authorization") { auth = String(headers[k]); return true; } return false; });
+
+  var account = kuassSha256(auth || "anon");
+  var fingerprint = kuassSha256(JSON.stringify([account, filterId, rawBody]));
+  var key = KUASS_STORE_PREFIX + "req_" + fingerprint;
+  var multiKey = KUASS_STORE_PREFIX + "multi_" + kuassSha256(JSON.stringify([account, filterId]));
+  var n = requiredPhotos(filterId);
+
+  // ---- REQUEST ----
+  if (!isResponse) {
+    var pending = json(key);
+    if (!pending || pending.fp !== fingerprint || now - pending.ts >= KUASS_RESET_MS || now < pending.ts) {
+      pending = { ts: now, fp: fingerprint, requestId: "v1_" + now + "_" + kuassHex(16), shotIndex: 1, total: n };
+    } else if (pending.consumed) {
+      pending = { ts: now, fp: fingerprint, requestId: "v1_" + now + "_" + kuassHex(16), shotIndex: pending.shotIndex + 1, total: n };
     }
-    return finish({});
-  }
-  if (!rawBody) return finish({});
-  var parsed; try { parsed = JSON.parse(rawBody); } catch(e) { return finish({}); }
-  var data = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-  var filterId = String(data && (data.filter_id || data.filterId || data.uid || data.id || data.prompt) || '').trim();
-  var prompt = String(data && data.prompt || '').trim();
-  if (!/^(pb_|cmt_|trend_|frame_|khung_)/i.test(filterId) && !KUASS_AI_ENABLED) return finish({});
-  var headers = $request.headers || {}, auth = '';
-  Object.keys(headers).some(function(key) { if (key.toLowerCase() === 'authorization') { auth = String(headers[key]); return true; } return false; });
-  var isFreeFrame = /^(pb_|cmt_|trend_|frame_|khung_)/i.test(filterId);
-  function notifyOnce(category, title, body, lifetime) {
-    try {
-      if (typeof $notification === 'undefined' || typeof $notification.post !== 'function') return;
-      var noticeKey = KUASS_STORE_PREFIX + 'notice_' + kuassSha256(auth + ':' + category);
-      var last=Number(read(noticeKey)||0);
-      if (last && now>=last && now-last<lifetime) return;
-      $notification.post(title,'',body,{url:baseUrl+'/#vip'});
-      write(noticeKey,String(now));remember(noticeKey,lifetime);
-    } catch(e){}
-  }
-  function aiNotice(details, status, networkError) {
-    if (isFreeFrame) return;
-    var code=details && details.code || (status===504 || networkError ? 'AI_TIMEOUT' : 'AI_UNAVAILABLE');
-    var title='AI tạm thời không khả dụng', message='Server AI tạm lỗi. Vui lòng thử lại sau.';
-    if(code==='AI_CREDITS_REQUIRED'){
-      title='Tài khoản chưa có hoặc đã hết lượt AI';
-      message='Mở web, nhập username hoặc link kết bạn Locket để tra cứu và nạp lượt AI.';
-    } else if(code==='AI_IDOL_DAILY_LIMIT'){
-      title='Bạn đã hết lượt Idol hôm nay';message='Đã chạm giới hạn Idol'+(details.limit?' ('+details.limit+' lượt)':'')+'. Các mẫu AI khác vẫn dùng nếu còn lượt. Reset 00:00 giờ Việt Nam.';
-    } else if(code==='AI_USER_DAILY_LIMIT'){
-      title='Bạn đã hết lượt AI hôm nay';message='Đã chạm giới hạn AI'+(details.limit?' ('+details.limit+' lượt)':'')+'. Reset 00:00 giờ Việt Nam.';
-    } else if(code==='AI_PROVIDER_QUOTA'){
-      title='Server AI tạm hết hạn mức ngày';message='Nhà cung cấp AI báo hết quota. Vui lòng thử lại sau khi hạn mức được cấp lại.';
-    } else if(code==='AI_TIMEOUT'){
-      title='AI xử lý quá thời gian';message='Ảnh có thể vẫn đang được xử lý. Vui lòng đợi rồi thử lại; không cần nạp thêm lượt vì lỗi này.';
-    } else if(status===401 || status===403){
-      title='Cần đăng nhập lại Locket';message='Không xác thực được tài khoản. Mở lại Locket rồi thử lại.';
-    } else if(status===409 || status===429){
-      title='AI đang xử lý hoặc tạm bận';message='Vui lòng đợi một lát rồi thử lại.';
-    }
-    notifyOnce(code+':'+(details && details.resetAt || ''),title,message+'\nPhotobooth và Gacha vẫn chụp miễn phí.',60000);
-  }
-  var accountFilter = kuassSha256(JSON.stringify([auth,filterId]));
-  var fingerprint = kuassSha256(JSON.stringify([auth,filterId,rawBody]));
-  var key = KUASS_STORE_PREFIX + 'request_' + fingerprint;
-  var captureKey = KUASS_STORE_PREFIX + 'capture_' + accountFilter;
-  var pending = json(key);
-  if (!pending || pending.fingerprint !== fingerprint || pending.accountFilter !== accountFilter || now-pending.ts >= ttl || now < pending.ts) pending = null;
-  if (!responsePhase && pending && pending.consumed) pending = null;
-  function newId(label) { return kuassSha256(JSON.stringify([label,accountFilter,Date.now(),Math.random(),Math.random()])); }
-  if (!pending) {
-    var capture = json(captureKey);
-    if (!capture || now-capture.ts >= captureTtl || now<capture.ts || !capture.id || capture.complete) {
-      var count = /^pb_khung([234])_/i.exec(filterId);
-      capture = {id:newId('capture'),next:1,total:count?Number(count[1]):1,complete:false,ts:now};
-      write(captureKey,JSON.stringify(capture)); remember(captureKey,captureTtl);
-    }
-    pending = {ts:now,fingerprint:fingerprint,accountFilter:accountFilter,requestId:'v1_'+Date.now()+'_'+newId('request'),captureId:capture.id,shotIndex:capture.next};
-    if (write(key,JSON.stringify(pending)) === false) return finish({});
-    remember(key,ttl);
-  }
-  if (responsePhase && pending.body) {
-    pending.consumed = true; write(key,JSON.stringify(pending));
-    if (read(latestRefKey) === key) write(latestRefKey, '');
-    return finish(output(pending.body));
-  }
-  if (typeof $httpClient === 'undefined' || typeof $httpClient.post !== 'function') return finish({});
-  var outHeaders = {'Content-Type':'application/json; charset=utf-8','X-Kuass-Request-Id':pending.requestId,'X-Kuass-Capture-Id':pending.captureId,'X-Kuass-Shot-Index':String(pending.shotIndex)};
-  if (auth) outHeaders.Authorization=auth;
-  if (filterId) outHeaders['X-Kuass-Filter-Id']=filterId;
-  if (prompt) {
-    var cleanPrompt = prompt.replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 200);
-    if (cleanPrompt) outHeaders['X-Kuass-Prompt'] = cleanPrompt;
-  }
-  watchdog=setTimeout(function(){aiNotice(null,504,true);finish({});},50000);
-  try {
-    $httpClient.post({url:baseUrl+'/generateFilteredImage',headers:outHeaders,body:rawBody,timeout:45},function(error,response,result) {
-      if (finished) return;
-      var status=response?Number(response.status||response.statusCode||0):0;
-      if (error || status!==200 || !result) {var failure=null;try{failure=JSON.parse(result);}catch(e){} aiNotice(failure,status,error);return finish({});}
-      var body=typeof result==='string'?result:JSON.stringify(result), resultObj;
-      try {resultObj=JSON.parse(body);} catch(e) {aiNotice(null,502,false);return finish({});}
-      if (!resultObj || typeof resultObj!=='object' || Array.isArray(resultObj)) {aiNotice(null,502,false);return finish({});}
-      if(resultObj.result && Number(resultObj.result.status)!==200 && resultObj.result.status!==undefined){aiNotice(resultObj.result.kuass_error||null,status,false);return finish(responsePhase?output(body):{});}
-      var current=json(key);
-      if (!current || current.requestId!==pending.requestId) return finish({});
-      var state=json(captureKey);
-      var metadata=resultObj.result && typeof resultObj.result==='object' && !Array.isArray(resultObj.result) ? resultObj.result : resultObj;
-      var totalShots=metadata.kuass_total_shots===undefined ? metadata.total_shots : metadata.kuass_total_shots;
-      if (metadata.kuass_capture_id===pending.captureId && Number(metadata.kuass_shot_index)===pending.shotIndex &&
-          typeof metadata.kuass_capture_complete==='boolean' && Number.isInteger(totalShots) && totalShots>=1 && totalShots<=4 &&
-          state && state.id===pending.captureId && state.next===pending.shotIndex) {
-        state.total=totalShots;
-        state.complete=metadata.kuass_capture_complete;
-        state.next=pending.shotIndex+1; state.ts=Date.now();
-        write(captureKey,JSON.stringify(state)); remember(captureKey,captureTtl);
+    if (pending.shotIndex > n) pending = { ts: now, fp: fingerprint, requestId: "v1_" + now + "_" + kuassHex(16), shotIndex: 1, total: n };
+    write(key, JSON.stringify(pending));
+    remember(key, KUASS_RESET_MS);
+
+    if (n > 1 && imageUrl) {
+      var multi = json(multiKey);
+      if (!multi || !Array.isArray(multi.u) || now - multi.t >= KUASS_RESET_MS || now < multi.t) {
+        multi = { t: now, u: [] };
       }
-      body=body.split(baseUrl+'/pb-result/').join('https://api.locketcamera.com/media/pb-result/');
-      pending.body=body;pending.consumed=!!responsePhase;
-      write(key,JSON.stringify(pending));remember(key,ttl);
-      if (!responsePhase) write(latestRefKey, key);
-      finish(responsePhase?output(body):{});
-    });
-  } catch(e) { aiNotice(null,0,true);finish({}); }
+      multi.u.push(imageUrl);
+      multi.t = now;
+      write(multiKey, JSON.stringify(multi));
+      remember(multiKey, KUASS_RESET_MS);
+    }
+    return $done({});
+  }
+
+  // ---- RESPONSE ----
+  var pending2 = json(key);
+  if (!pending2 || pending2.fp !== fingerprint || now - pending2.ts >= KUASS_RESET_MS || now < pending2.ts) {
+    return $done({});
+  }
+  if (pending2.consumed) return $done({});
+  pending2.consumed = true;
+  write(key, JSON.stringify(pending2));
+
+  var status = $response.status || $response.statusCode || 0;
+  var bodyStr = "";
+  try { bodyStr = typeof $response.body === "string" ? $response.body : ""; } catch(e) {}
+  var bodyObj = null; try { bodyObj = JSON.parse(bodyStr); } catch(e) {}
+
+  // Server lỗi -> trả nguyên response, không fake 200.
+  if (status < 200 || status >= 300 || !bodyObj) {
+    return $done({});
+  }
+  var resultStatus = bodyObj && bodyObj.result && bodyObj.result.status;
+  if (resultStatus !== undefined && Number(resultStatus) !== 200) {
+    return $done({});
+  }
+
+  if (n > 1) {
+    var multi2 = json(multiKey);
+    if (!multi2 || !Array.isArray(multi2.u) || multi2.u.length < n) {
+      return $done({});
+    }
+    write(multiKey, "");
+    var k = kuassB64Url(JSON.stringify({ u: multi2.u.slice(0, n), f: filterId }));
+    var name = "pb_" + String(Math.floor(now / 1000)) + "_" + kuassHex(16) + ".jpg";
+    var url = KUASS_BASE_URL + "/media/" + name + "?k=" + k;
+    var o = { outputUrl: url, output_url: url, url: url };
+    var res = { result: { status: 200, data: o, outputUrl: url, output_url: url, url: url } };
+    try { $notification.post("KuassXC Photobooth", filterId, "Đã ghép " + n + " ảnh"); } catch(e) {}
+    return $done({ body: JSON.stringify(res) });
+  }
+
+  return $done({ body: bodyStr });
 })();
