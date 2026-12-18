@@ -1,4 +1,4 @@
-// KuassXC Photobooth: nhận request (my_*) -> ghi nhớ; khi máy chủ báo lỗi -> đổi thành kết quả thành công.
+// KuassXC — Khung photobooth riêng: nhận request (my_*) -> ghi nhớ; khi máy chủ báo lỗi -> đổi thành kết quả thành công.
 var KEY = "pb_own_last";
 var MULTI = {
   my_4o_01: 4,
