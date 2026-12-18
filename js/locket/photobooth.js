@@ -1,8 +1,13 @@
-var BRO_BASE_URL = "https://chunn-suite.leo-vance-lab10.workers.dev";
-var BRO_AI_ENABLED = ("true" === "true");
-var BRO_STORE_PREFIX = "bro_pb_v5_";
+/***********************************************
+> KuassXC • Locket Photobooth & AI Engine Client (Shadowrocket)
+> Request/response phases share only the matching request's result and retry identity.
+***********************************************/
+var KUASS_BASE_URL = "https://chunn-suite.leo-vance-lab10.workers.dev";
+var KUASS_AI_ENABLED = ("true" === "true");
+var KUASS_STORE_PREFIX = "kuass_pb_v5_";
 
-function broSha256(value) {
+// Synchronous SHA-256: Shadowrocket does not guarantee WebCrypto availability.
+function kuassSha256(value) {
   var bytes = unescape(encodeURIComponent(value));
   var words = [], bitLength = bytes.length * 8;
   for (var i = 0; i < bytes.length; i++) words[i >> 2] = (words[i >> 2] || 0) | bytes.charCodeAt(i) << (24 - i % 4 * 8);
@@ -28,17 +33,17 @@ function broSha256(value) {
 (function () {
   var finished = false, watchdog = null;
   function finish(value) { if (finished) return; finished = true; if (watchdog) clearTimeout(watchdog); $done(value); }
-  var baseUrl = BRO_BASE_URL.replace(/\/+$/, "");
-  if (!baseUrl || baseUrl.indexOf("__BRO_") === 0 || typeof $request === "undefined" || !$request) return finish({});
+  var baseUrl = KUASS_BASE_URL.replace(/\/+$/, "");
+  if (!baseUrl || baseUrl.indexOf("__KUASS_") === 0 || typeof $request === "undefined" || !$request) return finish({});
   function read(key) { try { return $persistentStore.read(key) || ""; } catch(e) { return ""; } }
   function write(key, value) { try { return $persistentStore.write(String(value), key); } catch(e) { return false; } }
   function json(key) { try { return JSON.parse(read(key)); } catch(e) { return null; } }
   var now = Date.now(), ttl = 90000, captureTtl = 600000;
-  var indexKey = BRO_STORE_PREFIX + 'index';
+  var indexKey = KUASS_STORE_PREFIX + 'index';
   function remember(key, lifetime) {
     var entries = json(indexKey); if (!Array.isArray(entries)) entries = [];
     entries = entries.filter(function(entry) {
-      if (!entry || typeof entry.key !== 'string' || entry.key.indexOf(BRO_STORE_PREFIX) !== 0) return false;
+      if (!entry || typeof entry.key !== 'string' || entry.key.indexOf(KUASS_STORE_PREFIX) !== 0) return false;
       if (entry.key === key) return false;
       if (entry.until <= now) { write(entry.key, ''); return false; }
       return true;
@@ -47,10 +52,10 @@ function broSha256(value) {
     while(entries.length > 96) write(entries.shift().key, '');
     write(indexKey, JSON.stringify(entries));
   }
-  write('bro_pb_last_v3', '');
+  write('kuass_pb_last_v3', '');
   var rawBody = (typeof $request.body === 'string') ? $request.body : '';
   var responsePhase = typeof $response !== 'undefined' && $response;
-  var latestRefKey = BRO_STORE_PREFIX + 'latest';
+  var latestRefKey = KUASS_STORE_PREFIX + 'latest';
   function output(body) { return {status:200,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'},body:body}; }
   if (responsePhase && !rawBody) {
     var latestKey = read(latestRefKey);
@@ -68,14 +73,14 @@ function broSha256(value) {
   var data = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
   var filterId = String(data && (data.filter_id || data.filterId || data.uid || data.id || data.prompt) || '').trim();
   var prompt = String(data && data.prompt || '').trim();
-  if (!/^(pb_|cmt_|trend_|frame_|khung_)/i.test(filterId) && !BRO_AI_ENABLED) return finish({});
+  if (!/^(pb_|cmt_|trend_|frame_|khung_)/i.test(filterId) && !KUASS_AI_ENABLED) return finish({});
   var headers = $request.headers || {}, auth = '';
   Object.keys(headers).some(function(key) { if (key.toLowerCase() === 'authorization') { auth = String(headers[key]); return true; } return false; });
   var isFreeFrame = /^(pb_|cmt_|trend_|frame_|khung_)/i.test(filterId);
   function notifyOnce(category, title, body, lifetime) {
     try {
       if (typeof $notification === 'undefined' || typeof $notification.post !== 'function') return;
-      var noticeKey = BRO_STORE_PREFIX + 'notice_' + broSha256(auth + ':' + category);
+      var noticeKey = KUASS_STORE_PREFIX + 'notice_' + kuassSha256(auth + ':' + category);
       var last=Number(read(noticeKey)||0);
       if (last && now>=last && now-last<lifetime) return;
       $notification.post(title,'',body,{url:baseUrl+'/#vip'});
@@ -104,14 +109,14 @@ function broSha256(value) {
     }
     notifyOnce(code+':'+(details && details.resetAt || ''),title,message+'\nPhotobooth và Gacha vẫn chụp miễn phí.',60000);
   }
-  var accountFilter = broSha256(JSON.stringify([auth,filterId]));
-  var fingerprint = broSha256(JSON.stringify([auth,filterId,rawBody]));
-  var key = BRO_STORE_PREFIX + 'request_' + fingerprint;
-  var captureKey = BRO_STORE_PREFIX + 'capture_' + accountFilter;
+  var accountFilter = kuassSha256(JSON.stringify([auth,filterId]));
+  var fingerprint = kuassSha256(JSON.stringify([auth,filterId,rawBody]));
+  var key = KUASS_STORE_PREFIX + 'request_' + fingerprint;
+  var captureKey = KUASS_STORE_PREFIX + 'capture_' + accountFilter;
   var pending = json(key);
   if (!pending || pending.fingerprint !== fingerprint || pending.accountFilter !== accountFilter || now-pending.ts >= ttl || now < pending.ts) pending = null;
   if (!responsePhase && pending && pending.consumed) pending = null;
-  function newId(label) { return broSha256(JSON.stringify([label,accountFilter,Date.now(),Math.random(),Math.random()])); }
+  function newId(label) { return kuassSha256(JSON.stringify([label,accountFilter,Date.now(),Math.random(),Math.random()])); }
   if (!pending) {
     var capture = json(captureKey);
     if (!capture || now-capture.ts >= captureTtl || now<capture.ts || !capture.id || capture.complete) {
@@ -129,12 +134,12 @@ function broSha256(value) {
     return finish(output(pending.body));
   }
   if (typeof $httpClient === 'undefined' || typeof $httpClient.post !== 'function') return finish({});
-  var outHeaders = {'Content-Type':'application/json; charset=utf-8','X-Chunn-Request-Id':pending.requestId,'X-Chunn-Capture-Id':pending.captureId,'X-Chunn-Shot-Index':String(pending.shotIndex)};
+  var outHeaders = {'Content-Type':'application/json; charset=utf-8','X-Kuass-Request-Id':pending.requestId,'X-Kuass-Capture-Id':pending.captureId,'X-Kuass-Shot-Index':String(pending.shotIndex)};
   if (auth) outHeaders.Authorization=auth;
-  if (filterId) outHeaders['X-Chunn-Filter-Id']=filterId;
+  if (filterId) outHeaders['X-Kuass-Filter-Id']=filterId;
   if (prompt) {
     var cleanPrompt = prompt.replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 200);
-    if (cleanPrompt) outHeaders['X-Chunn-Prompt'] = cleanPrompt;
+    if (cleanPrompt) outHeaders['X-Kuass-Prompt'] = cleanPrompt;
   }
   watchdog=setTimeout(function(){aiNotice(null,504,true);finish({});},50000);
   try {
@@ -145,17 +150,17 @@ function broSha256(value) {
       var body=typeof result==='string'?result:JSON.stringify(result), resultObj;
       try {resultObj=JSON.parse(body);} catch(e) {aiNotice(null,502,false);return finish({});}
       if (!resultObj || typeof resultObj!=='object' || Array.isArray(resultObj)) {aiNotice(null,502,false);return finish({});}
-      if(resultObj.result && Number(resultObj.result.status)!==200 && resultObj.result.status!==undefined){aiNotice(resultObj.result.chunn_error||null,status,false);return finish(responsePhase?output(body):{});}
+      if(resultObj.result && Number(resultObj.result.status)!==200 && resultObj.result.status!==undefined){aiNotice(resultObj.result.kuass_error||null,status,false);return finish(responsePhase?output(body):{});}
       var current=json(key);
       if (!current || current.requestId!==pending.requestId) return finish({});
       var state=json(captureKey);
       var metadata=resultObj.result && typeof resultObj.result==='object' && !Array.isArray(resultObj.result) ? resultObj.result : resultObj;
-      var totalShots=metadata.chunn_total_shots===undefined ? metadata.total_shots : metadata.chunn_total_shots;
-      if (metadata.chunn_capture_id===pending.captureId && Number(metadata.chunn_shot_index)===pending.shotIndex &&
-          typeof metadata.chunn_capture_complete==='boolean' && Number.isInteger(totalShots) && totalShots>=1 && totalShots<=4 &&
+      var totalShots=metadata.kuass_total_shots===undefined ? metadata.total_shots : metadata.kuass_total_shots;
+      if (metadata.kuass_capture_id===pending.captureId && Number(metadata.kuass_shot_index)===pending.shotIndex &&
+          typeof metadata.kuass_capture_complete==='boolean' && Number.isInteger(totalShots) && totalShots>=1 && totalShots<=4 &&
           state && state.id===pending.captureId && state.next===pending.shotIndex) {
         state.total=totalShots;
-        state.complete=metadata.chunn_capture_complete;
+        state.complete=metadata.kuass_capture_complete;
         state.next=pending.shotIndex+1; state.ts=Date.now();
         write(captureKey,JSON.stringify(state)); remember(captureKey,captureTtl);
       }
