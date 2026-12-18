@@ -59,8 +59,7 @@ http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\
 
 [Url Rewrite]
 ^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/(my_[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
-# [KuassXC] Chỉ đổi đúng dòng dưới đây: server compose cũ chết -> dùng pb-result của người ta
-^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://chunn-suite.leo-vance-lab10.workers.dev/pb-result/$1?k=$2 302
+^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://photobooth-compose-drab.vercel.app/api/compose?k=$2&t=$1 302
 ^https:\/\/api\.locketcamera\.com\/media\/ai_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://locket-ai-filter.vercel.app/api/locket?k=$1 302
 ^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
 ^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
