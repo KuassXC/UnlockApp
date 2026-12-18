@@ -1,136 +1,77 @@
 #!name = Elite Unlocker
-#!desc = YouTube + Locket + SoundCloud + Spotify + More.. 
-#!author = config tổng hợp by KunSoCay (fix by KuassXC)
-#!version = 1.0.0
-#!date = 2026-12-18
+#!desc = YouTube + Locket + SoundCloud + Spotify + More..
+#!author = config tổng hợp by KunSoCay
 #Shadowrocket Unlock Premium
 
-[General]
-bypass-system = true
-dns-server = 1.1.1.1, 8.8.8.8, 1.0.0.1, 8.8.4.4
-udp-policy-not-supported-behaviour = DIRECT
-force-http-engine-hosts = %APPEND% api.locketcamera.com:443, firebaseremoteconfig.googleapis.com:443, api.revenuecat.com:443, api.rc-backup.com:443, api.picsart.com:443, api-mobile.soundcloud.com:443, spclient.wg.spotify.com:443
-
 [Rule]
-# --- Chặn QUIC/UDP cho các host cần MITM (bắt buộc để script chạy) ---
-AND,((DOMAIN,api.locketcamera.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,firebaseremoteconfig.googleapis.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.revenuecat.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.rc-backup.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,www.youtube.com),(PROTOCOL,UDP)),REJECT
 AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-KEYWORD,spotify),(PROTOCOL,UDP)),REJECT
 DOMAIN,aet.spotify.com,REJECT
 
-# --- Đăng nhập Google / Apple / Spotify đi thẳng ---
-DOMAIN,appleid.apple.com,DIRECT
-DOMAIN,accounts.google.com,DIRECT
-DOMAIN,accounts.youtube.com,DIRECT
-DOMAIN,oauth2.googleapis.com,DIRECT
-DOMAIN,passkeys.google.com,DIRECT
-DOMAIN,identitytoolkit.googleapis.com,DIRECT
-DOMAIN,securetoken.googleapis.com,DIRECT
-DOMAIN,accounts.spotify.com,DIRECT
-DOMAIN,login5.spotify.com,DIRECT
-DOMAIN,auth.spotify.com,DIRECT
-DOMAIN,apresolve.spotify.com,DIRECT
-DOMAIN,api.spotify.com,DIRECT
-DOMAIN,spclient.wg.spotify.com,DIRECT
-DOMAIN-SUFFIX,dealer.spotify.com,DIRECT
-DOMAIN-SUFFIX,login.spotify.com,DIRECT
-DOMAIN-SUFFIX,scdn.co,DIRECT
-DOMAIN-SUFFIX,spotifycdn.net,DIRECT
-DOMAIN-SUFFIX,spotifycdn.com,DIRECT
+[Script]
+#locket
+revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Locket.js, requires-body=true, max-size=-1, timeout=60
+deleteHeader = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/deleteHeader.js, timeout=60
+locket_rc = type=http-response, pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+, script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_unlocked.js, requires-body=true, max-size=-1, timeout=60
+locket_rc_us = type=http-request, pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/namespaces\/firebase:fetch, requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_rc_us.js, timeout=10
+pb_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
+pb_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
+cap_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
+cap_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
+cf_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
+cf_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
+
+#Sub-Store
+Sub-Store Core = type=http-request,pattern=^https?:\/\/sub\.store\/((download)|api\/(preview|sync|(utils\/node-info))),script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-1.min.js,requires-body=true,timeout=120
+Sub-Store Simple = type=http-request,pattern=^https?:\/\/sub\.store,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-0.min.js,requires-body=true
+Sub-Store Sync = type=cron,cronexp=0 0 * * *,wake-system=1,timeout=120,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/cron-sync-artifacts.min.js
+
+#YouTube Premium
+youtube.response = type=http-response,pattern=^https://youtubei\.googleapis\.com/youtubei/v1/(browse|next|player|search|reel/reel_watch_sequence|guide|account/get_setting|get_watch),requires-body=1,max-size=-1,binary-body-mode=1,engine=script,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/youtube/youtube.response.preview.js,argument="{\"lyricLang\":\"{{{ngôn ngữ dịch lời bài hát}}}\",\"captionLang\":\"{{{ngôn ngữ dịch phụ đề}}}\",\"blockUpload\":{{{chặn nút tải lên}}},\"blockImmersive\":{{{chặn nút chọn đoạn}}},\"debug\":{{{kích hoạt chế độ gỡ lỗi}}}}"
+
+#Spotify
+spotify-proto = type=http-response,pattern=^https:\/\/spclient\.wg\.spotify\.com\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/spo/spotify.js,script-update-interval=0
+
+#SoundCloud
+SoundCloudGo+ = type=http-response,pattern=https://api-mobile.soundcloud.com/configuration/ios,requires-body=1,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/soundcloud/sc.js
+
+#AlightMotion
+AlightMotion = type=http-response,pattern=^https:\/\/us-central1-alight-creative\.cloudfunctions\.net\/getAccountStatusAndLicenses,requires-body=true,max-size=131072,timeout=10,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/AlightMotion.js
+
+#PicsArt
+PicsArt = type=http-request,pattern=^https:\/\/api\.picsart\.com\/gw-v2\/shop\/subscription\/apple\/purchases,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/PicsArt.js,requires-body=true,timeout=60
+
+#Wink
+Wink = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/v2\/user\/vip_info_by_group\.json,requires-body=1,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/WinkVipCrack.js
+
+#BeautyPlus
+BeautyPlus = type=http-response,pattern=https:\/\/(api\.mr\.pixocial\.com\/v1\/manual_unlock|newbeee-api\.beautyplus\.com\/api\/v1\/asset\/balance),requires-body=true,max-size=-1,timeout=60,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/BeautyPlus.js
+
+#Relens
+Relens = type=http-response,pattern=^https:\/\/buy\.itunes\.apple\.com\/verifyReceipt,requires-body=1,script-path=https://raw.githubusercontent.com/89996462/Quantumult-X/main/ycdz/Relens.js
 
 [Header Rewrite]
-# Xóa cache để ép tải cấu hình mới
 ^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del x-revenuecat-etag
 ^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del X-RevenueCat-ETag
-^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del If-None-Match
-^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del If-Modified-Since
-^https?://api.rc-backup.com/.+/(receipts$|subscribers/?(.*?)*$) header-del X-RevenueCat-ETag
-^https?://api.rc-backup.com/.+/(receipts$|subscribers/?(.*?)*$) header-del If-None-Match
-^https?://firebaseremoteconfig.googleapis.com/.+ header-del If-None-Match
-^https?://firebaseremoteconfig.googleapis.com/.+ header-del If-Modified-Since
-^https?://firebaseremoteconfig.googleapis.com/.+ header-del x-goog-if-none-match
 http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
 http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?[^#]*)?$ header-del 'if-none-match'
-^https?:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:\d+)?)\/bootstrap\/v1\/bootstrap header-del if-none-match
 
 [Url Rewrite]
-# --- KuassXC: frame/filter assets my_* -> CDN photobooth ---
 ^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/(my_[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
-
-# --- KuassXC: ảnh pb_* -> dùng server compose (tạm dùng Worker của Chunn vì server riêng đã chết) ---
 ^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://chunn-suite.leo-vance-lab10.workers.dev/pb-result/$1?k=$2 302
-
-# --- KuassXC: ảnh ai_* -> AI filter server ---
 ^https:\/\/api\.locketcamera\.com\/media\/ai_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://locket-ai-filter.vercel.app/api/locket?k=$1 302
-
-# --- Chặn quảng cáo YouTube ---
 ^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
 ^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
 ^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads _ reject-200
 ^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) _ reject-200
 ^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext _ reject-200
 (^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 302
-
-# --- Chặn quảng cáo Spotify ---
 ^https:\/\/(spclient\.wg|.*-spclient)\.spotify\.com(:443)?\/pendragon - reject-dict
 ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:ads\/|ad-logic\/|[^?#]*\/ad-on-app-open|premium-marketing\/upsellOffer) - reject
-^https?:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:\d+)?)\/canvaz-cache\/ - reject-200
-^https?:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:\d+)?)\/storylines\/ - reject-200
-
-[Script]
-# --- Locket Gold / Remote Config ---
-revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Locket.js, requires-body=true, max-size=-1, timeout=60
-deleteHeader = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/deleteHeader.js, timeout=60
-locket_rc = type=http-response, pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/.+, script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_unlocked.js, requires-body=true, max-size=-1, timeout=60
-locket_rc_us = type=http-request, pattern=^https:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/locket-4252a\/namespaces\/firebase:fetch, requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_rc_us.js, timeout=10
-
-# --- Photobooth (KuassXC) ---
-pb_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
-pb_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateFilteredImage,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/photobooth.js
-
-# --- Caption & Create Filter (KuassXC) ---
-cap_own_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
-cap_own_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/generateCaption,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Lk_caption.js
-cf_req = type=http-request,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
-cf_res = type=http-response,pattern=^https:\/\/api\.locketcamera\.com\/(createFilter|getFilters),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/locket_createFilter.js
-
-# --- Sub-Store ---
-Sub-Store Core = type=http-request,pattern=^https?:\/\/sub\.store\/((download)|api\/(preview|sync|(utils\/node-info))),script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-1.min.js,requires-body=true,timeout=120
-Sub-Store Simple = type=http-request,pattern=^https?:\/\/sub\.store,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store-0.min.js,requires-body=true
-Sub-Store Sync = type=cron,cronexp=0 0 * * *,wake-system=1,timeout=120,script-path=https://github.com/sub-store-org/Sub-Store/releases/latest/download/cron-sync-artifacts.min.js
-
-# --- YouTube Premium ---
-youtube.response = type=http-response,pattern=^https://youtubei\.googleapis\.com/youtubei/v1/(browse|next|player|search|reel/reel_watch_sequence|guide|account/get_setting|get_watch),requires-body=1,max-size=-1,binary-body-mode=1,engine=script,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/youtube/youtube.response.preview.js,argument="{\"lyricLang\":\"{{{ngôn ngữ dịch lời bài hát}}}\",\"captionLang\":\"{{{ngôn ngữ dịch phụ đề}}}\",\"blockUpload\":{{{chặn nút tải lên}}},\"blockImmersive\":{{{chặn nút chọn đoạn}}},\"debug\":{{{kích hoạt chế độ gỡ lỗi}}}}"
-
-# --- Spotify ---
-spotify-proto = type=http-response,pattern=^https:\/\/spclient\.wg\.spotify\.com\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/spo/spotify.js,script-update-interval=0
-
-# --- SoundCloud ---
-SoundCloudGo+ = type=http-response,pattern=https://api-mobile.soundcloud.com/configuration/ios,requires-body=1,script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/soundcloud/sc.js
-
-# --- AlightMotion ---
-AlightMotion = type=http-response,pattern=^https:\/\/us-central1-alight-creative\.cloudfunctions\.net\/getAccountStatusAndLicenses,requires-body=true,max-size=131072,timeout=10,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/AlightMotion.js
-
-# --- PicsArt ---
-PicsArt = type=http-request,pattern=^https:\/\/api\.picsart\.com\/gw-v2\/shop\/subscription\/apple\/purchases,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/PicsArt.js,requires-body=true,timeout=60
-
-# --- Wink ---
-Wink = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/v2\/user\/vip_info_by_group\.json,requires-body=1,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/WinkVipCrack.js
-
-# --- BeautyPlus ---
-BeautyPlus = type=http-response,pattern=https:\/\/(api\.mr\.pixocial\.com\/v1\/manual_unlock|newbeee-api\.beautyplus\.com\/api\/v1\/asset\/balance),requires-body=true,max-size=-1,timeout=60,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/BeautyPlus.js
-
-# --- Relens ---
-Relens = type=http-response,pattern=^https:\/\/buy\.itunes\.apple\.com\/verifyReceipt,requires-body=1,script-path=https://raw.githubusercontent.com/89996462/Quantumult-X/main/ycdz/Relens.js
 
 [Map Local]
 ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&oad data-type=text data="" status-code=200
 
 [MITM]
-hostname = %APPEND% *.googlevideo.com, raw.githubusercontent.com, firebaseremoteconfig.googleapis.com, api.locketcamera.com, firebasestorage.googleapis.com, youtubei.googleapis.com, www.youtube.com, s.youtube.com, -redirector*.googlevideo.com, sub.store, api.revenuecat.com, api.rc-backup.com, api-mobile.soundcloud.com, api.picsart.com, us-central1-alight-creative.cloudfunctions.net, api-sub.meitu.com, api.mr.pixocial.com, newbeee-api.beautyplus.com, spclient.wg.spotify.com, *spclient.spotify.com, api.spotify.com, gads.current.spotify.com, buy.itunes.apple.com, pclient.wg.spotify.com
+hostname = %APPEND% *.googlevideo.com, raw.githubusercontent.com, firebaseremoteconfig.googleapis.com, api.locketcamera.com, firebasestorage.googleapis.com, youtubei.googleapis.com, www.youtube.com, s.youtube.com, -redirector*.googlevideo.com, sub.store, api.revenuecat.com, api-mobile.soundcloud.com, api.picsart.com, us-central1-alight-creative.cloudfunctions.net, api-sub.meitu.com, api.mr.pixocial.com, newbeee-api.beautyplus.com, spclient.wg.spotify.com, *spclient.spotify.com, buy.itunes.apple.com, pclient.wg.spotify.com
