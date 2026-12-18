@@ -3,11 +3,18 @@
 #!author = config tổng hợp by KunSoCay
 #Shadowrocket Unlock Premium
 
-[Rule]
-AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP)),REJECT
-AND,((DOMAIN-SUFFIX,spotify.com),(PROTOCOL,QUIC)),REJECT
-DOMAIN,aet.spotify.com,REJECT
+[Url Rewrite]
+^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/(my_[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
+^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://photobooth-compose-drab.vercel.app/api/compose?k=$2&t=$1 302
+^https:\/\/api\.locketcamera\.com\/media\/ai_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://locket-ai-filter.vercel.app/api/locket?k=$1 302
+^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
+^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
+^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads _ reject-200
+^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) _ reject-200
+^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext _ reject-200
+(^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 302
+^https:\/\/(spclient\.wg|.*-spclient)\.spotify\.com(:443)?\/pendragon - reject-dict
+^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:ads\/|ad-logic\/|[^?#]*\/ad-on-app-open|premium-marketing\/upsellOffer) - reject
 
 [Script]
 #locket
@@ -48,27 +55,13 @@ Wink = type=http-response,pattern=^https?:\/\/api-sub\.meitu\.com\/v2\/user\/vip
 #BeautyPlus
 BeautyPlus = type=http-response,pattern=https:\/\/(api\.mr\.pixocial\.com\/v1\/manual_unlock|newbeee-api\.beautyplus\.com\/api\/v1\/asset\/balance),requires-body=true,max-size=-1,timeout=60,script-path=https://raw.githubusercontent.com/duyvinh09/Module_IOS/refs/heads/main/js/BeautyPlus.js
 
+#Locket
+revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/Locket.js, requires-body=true, max-size=-1, timeout=60
+
+deleteHeader = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/KuassXC/UnlockApp/refs/heads/main/js/locket/deleteHeader.js, timeout=60
+
 #Relens
 Relens = type=http-response,pattern=^https:\/\/buy\.itunes\.apple\.com\/verifyReceipt,requires-body=1,script-path=https://raw.githubusercontent.com/89996462/Quantumult-X/main/ycdz/Relens.js
-
-[Header Rewrite]
-^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del x-revenuecat-etag
-^https?://api.revenuecat.com/.+/(receipts$|subscribers/?(.*?)*$) header-del X-RevenueCat-ETag
-http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
-http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?[^#]*)?$ header-del 'if-none-match'
-
-[Url Rewrite]
-^https:\/\/api\.locketcamera\.com\/assets\/(?:frames|filters)\/(my_[^?]*)(?:\?.*)?$ https://two1710.github.io/photobooth/$1 302
-^https:\/\/api\.locketcamera\.com\/media\/pb_([0-9]{10})_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://chunn-suite.leo-vance-lab10.workers.dev/pb-result/$1?k=$2 302
-^https:\/\/api\.locketcamera\.com\/media\/ai_[0-9]{10}_[0-9a-f]{16}\.jpg\?k=([^&]*).*$ https://locket-ai-filter.vercel.app/api/locket?k=$1 302
-^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break _ reject-200
-^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad _ reject-200
-^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads _ reject-200
-^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) _ reject-200
-^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext _ reject-200
-(^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 302
-^https:\/\/(spclient\.wg|.*-spclient)\.spotify\.com(:443)?\/pendragon - reject-dict
-^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:ads\/|ad-logic\/|[^?#]*\/ad-on-app-open|premium-marketing\/upsellOffer) - reject
 
 [Map Local]
 ^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&oad data-type=text data="" status-code=200
