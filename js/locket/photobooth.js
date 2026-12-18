@@ -2,7 +2,6 @@ var BRO_BASE_URL = "https://api.locketcamera.com";
 var BRO_STORE_PREFIX = "bro_pb_v5_";
 var BRO_RESET_MS = 120000;
 
-// Multi-shot frames: số ảnh cần chụp cho mỗi khung.
 var BRO_MULTI = {
   my_4o_01: 4, my_campha_02: 4, my_hk_02: 4,
   pb_khung3_christmas1: 3, pb_khung3_christmas2: 3, pb_khung3_christmas3: 3,
@@ -54,7 +53,6 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
   function write(key, val) { try { return $persistentStore.write(String(val), key); } catch(e) { return false; } }
   function json(key) { try { return JSON.parse(read(key)); } catch(e) { return null; } }
 
-  // Bounded index dọn key hết hạn, tối đa 96 key.
   var indexKey = BRO_STORE_PREFIX + "index";
   function remember(key, lifetime) {
     var entries = json(indexKey); if (!Array.isArray(entries)) entries = [];
@@ -83,7 +81,6 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
   var filterId = String(d && (d.filter_id || d.filterId || d.uid || d.id || "") || "").trim();
   var imageUrl = String(d && d.image_url || "").trim();
 
-  // Chỉ can thiệp free frame + my_*; AI frame để server xử lý.
   var isFreeFrame = /^(?:my_|pb_|cmt_|trend_|frame_|khung_)[A-Za-z0-9_]+$/i.test(filterId);
   if (!isFreeFrame) { return $done({}); }
 
@@ -97,7 +94,6 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
   var multiKey = BRO_STORE_PREFIX + "multi_" + broSha256(JSON.stringify([account, filterId]));
   var n = requiredPhotos(filterId);
 
-  // ---- REQUEST ----
   if (!isResponse) {
     var pending = json(key);
     if (!pending || pending.fp !== fingerprint || now - pending.ts >= BRO_RESET_MS || now < pending.ts) {
@@ -109,7 +105,6 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
     write(key, JSON.stringify(pending));
     remember(key, BRO_RESET_MS);
 
-    // Multi-shot: lưu danh sách ảnh, clear nếu stale.
     if (n > 1 && imageUrl) {
       var multi = json(multiKey);
       if (!multi || !Array.isArray(multi.u) || now - multi.t >= BRO_RESET_MS || now < multi.t) {
@@ -123,7 +118,6 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
     return $done({});
   }
 
-  // ---- RESPONSE ----
   var pending2 = json(key);
   if (!pending2 || pending2.fp !== fingerprint || now - pending2.ts >= BRO_RESET_MS || now < pending2.ts) {
     return $done({});
@@ -137,24 +131,20 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
   try { bodyStr = typeof $response.body === "string" ? $response.body : ""; } catch(e) {}
   var bodyObj = null; try { bodyObj = JSON.parse(bodyStr); } catch(e) {}
 
-  // Server trả lỗi -> trả nguyên response, KHÔNG fake 200.
   if (status < 200 || status >= 300 || !bodyObj) {
     return $done({});
   }
 
-  // Kiểm tra result.status bên trong envelope Locket.
   var resultStatus = bodyObj && bodyObj.result && bodyObj.result.status;
   if (resultStatus !== undefined && Number(resultStatus) !== 200) {
     return $done({});
   }
 
-  // Multi-shot: giữ response trung gian cho đến khi đủ ảnh.
   if (n > 1) {
     var multi2 = json(multiKey);
     if (!multi2 || !Array.isArray(multi2.u) || multi2.u.length < n) {
       return $done({});
     }
-    // Đủ ảnh -> build URL compose, clear multi.
     write(multiKey, "");
     var k = b64url(JSON.stringify({ u: multi2.u.slice(0, n), f: filterId }));
     var name = "pb_" + String(Math.floor(now / 1000)) + "_" + hex(16) + ".jpg";
@@ -165,6 +155,5 @@ function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random()
     return $done({ body: JSON.stringify(res) });
   }
 
-  // Single shot: trả nguyên response server.
   return $done({ body: bodyStr });
 })();
