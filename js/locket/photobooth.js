@@ -1,4 +1,4 @@
-// KuassXC — Khung photobooth riêng: nhận request (my_*) -> ghi nhớ; khi máy chủ báo lỗi -> đổi thành kết quả thành công.
+// Khung photobooth riêng: nhận request (my_*) -> ghi nhớ; khi máy chủ báo lỗi -> đổi thành kết quả thành công.
 var KEY = "pb_own_last";
 var MULTI = {
   my_4o_01: 4,
@@ -41,6 +41,8 @@ function b64url(raw) {
 }
 function hex(n) { var s = ""; while (s.length < n) s += Math.floor(Math.random() * 16).toString(16); return s; }
 function requiredPhotos(id) {
+  // Keep request and response thresholds identical. A 4-cell frame not in
+  // MULTI must still wait for four captures on both sides of the hook.
   return MULTI[id] || (/^pb_khung4_/.test(id) ? 4 : 1);
 }
 
@@ -53,6 +55,9 @@ if (typeof $response === "undefined") {
   var val = "";
   if (/^(?:my_|cmt_|pb_khung[134]_|trend_)[A-Za-z0-9_]+$/.test(id) && d.image_url) {
     var list = [d.image_url];
+    // Every 4-cell photobooth frame needs four separate capture requests.
+    // Keep the explicit table for special 3/4-photo layouts, but don't let a
+    // newly added pb_khung4_* frame silently fall back to a single photo.
     var n = requiredPhotos(id);
     if (n > 1) {
       var prev = null;
@@ -73,6 +78,7 @@ if (typeof $response === "undefined") {
   if (!p || Date.now() - p.t > 120000) {
     $done({});
   } else if (!Array.isArray(p.u) || p.u.length < requiredPhotos(p.f)) {
+    // Keep the app's intermediate response until every photo for this frame arrives.
     $done({});
   } else {
     try { $persistentStore.write("", KEY); } catch (e) {}
@@ -81,7 +87,7 @@ if (typeof $response === "undefined") {
     var url = "https://api.locketcamera.com/media/" + name + "?k=" + k;
     var o = { outputUrl: url, output_url: url, url: url };
     var res = { result: { status: 200, data: o, outputUrl: url, output_url: url, url: url } };
-    try { $notification.post("Photobooth & Frame (KuassXC)", p.f, url); } catch (e) {}
+    try { $notification.post("Photobooth & Frame (beta)", p.f, url); } catch (e) {}
     $done({ body: JSON.stringify(res) });
   }
 }
